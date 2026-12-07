@@ -1,24 +1,20 @@
 # yt_save
 
-A lightweight Python script to archive specific YouTube videos to your PC at the highest available resolution. By default, videos are saved as `.mp4` files in `D:\YouTube`.
+Download YouTube videos at the highest available resolution and save them as `.mp4` files in `D:\YouTube`.
 
-## Setup (Windows / PowerShell)
+## Setup
 
-1. Install `yt-dlp` (with its default JS challenge solver):
-   ```powershell
+1. Install `yt-dlp` with its default JavaScript solver:
+   ```
    python -m pip install -U "yt-dlp[default]"
    ```
 
-2. Install **FFmpeg** (merges high-resolution video and audio) and **Deno** (JavaScript runtime required by `yt-dlp` for YouTube):
-   ```powershell
-   winget install Gyan.FFmpeg
-   winget install DenoLand.Deno
+2. Install `ffmpeg` and `deno` using your package manager (`winget`, `brew`, or `apt`), then add both to your `PATH`.
+   - `ffmpeg` merges separate high-res video and audio streams into `.mp4`. Without it, the script falls back to the best single-stream format (usually 720p max).
+   - `deno` solves the JavaScript challenges YouTube requires.
+
+3. Restart your terminal and check all three tools:
    ```
-
-3. **Restart PowerShell or VS Code completely** so the new tools are recognized in `PATH`.
-
-4. Verify everything is ready:
-   ```powershell
    python -m yt_dlp --version
    ffmpeg -version
    deno --version
@@ -26,53 +22,50 @@ A lightweight Python script to archive specific YouTube videos to your PC at the
 
 ## Usage
 
-Always wrap URLs in double quotes so PowerShell does not misinterpret special characters like `&`.
+Wrap URLs in double quotes so your shell ignores characters like `&`.
 
-**Download a single video:**
-```powershell
-python .\yt_save.py "<youtube-url>"
+One video:
+```
+python yt_save.py "<youtube-url>"
 ```
 
-**Download multiple videos in one run:**
-```powershell
-python .\yt_save.py "<youtube-url-1>" "<youtube-url-2>"
+Multiple videos:
+```
+python yt_save.py "<youtube-url-1>" "<youtube-url-2>"
 ```
 
-**Interactive mode (paste links one by one):**
-```powershell
-python .\yt_save.py
+Interactive mode (paste one link per line, then press Enter on a blank line or `Ctrl+C` to quit):
 ```
-Press `Enter` on an empty line to exit.
+python yt_save.py
+```
 
 ## Options
 
-| Flag | Default | Description |
+| Flag | Default | What it does |
 | :--- | :--- | :--- |
-| `-o`, `--output` | `D:\YouTube` | Save videos to a different folder. |
-| `-N`, `--fragments` | `8` | Number of parallel fragment connections per video (higher can speed up HLS/DASH downloads; lower if fragments drop). |
-| `--force` | Off | Re-download a video even if its ID is already logged in `archive.txt`. |
+| `-o`, `--output` | `D:\YouTube` | Change the destination folder. |
+| `-N`, `--fragments` | `8` | Parallel fragment connections per video (minimum `1`). |
+| `--force` | Off | Re-download even if the video ID is in `archive.txt`. |
 
-**Examples:**
-```powershell
-# Save to a subfolder with 12 parallel connections
-python .\yt_save.py "<youtube-url>" -o "D:\YouTube\Tech" -N 12
+Examples:
+```
+# Save to a custom folder with 12 parallel connections
+python yt_save.py "<youtube-url>" -o "D:\YouTube\Tech" -N 12
 
-# Force re-download of an already archived video
-python .\yt_save.py "<youtube-url>" --force
+# Re-download an archived video
+python yt_save.py "<youtube-url>" --force
 ```
 
-## How It Works
+## Speed and parallelism
 
-* **Highest quality:** Grabs the best available video and audio streams (including 4K/VP9/AV1) and losslessly remuxes them into `.mp4` via FFmpeg.
-* **Filename format:** Files are saved as `Video Title [VideoID].mp4` with Windows-safe characters.
-* **Duplicate protection:** Completed video IDs are recorded in `D:\YouTube\archive.txt` so pasting the same link twice skips it automatically.
-* **Single-video safety:** If a link includes a playlist parameter (`&list=...`), only the specific video is downloaded.
-* **Safe resume:** Press `Ctrl+C` to pause a long download; running the same command later resumes from where it stopped.
+- **8 parallel fragments per video.** For HLS and DASH streams, `yt_save.py` pulls 8 fragments at once instead of one at a time. Raise `-N` on fast connections, or lower it if fragments drop.
+- **One video at a time.** When you pass multiple URLs, the script downloads them in order while parallelizing each video's fragments. This fills your connection without scrambling terminal output or tripping rate limits.
+- **10 MiB HTTP chunks.** The script requests non-fragmented streams in 10 MiB chunks to reduce single-stream throttling.
+- **Retries and resume.** Retries failed downloads 10 times, dropped fragments 10 times, and file-access errors 5 times. Hit `Ctrl+C` to pause. Re-run the same command to pick up where you left off.
 
-## Troubleshooting
+## Behavior
 
-* **Downloads suddenly fail or show format errors:** YouTube updates its site frequently. Update `yt-dlp` first:
-  ```powershell
-  python -m pip install -U "yt-dlp[default]"
-  ```
-* **`ffmpeg` or `deno` not found after installing:** Close all PowerShell and VS Code windows completely and reopen them.
+- **Max quality:** Pulls `bv*+ba/b` regardless of source container and remuxes to `.mp4` without re-encoding.
+- **Filenames:** Saves as `Video Title [VideoID].mp4` using Windows-safe characters.
+- **Skip duplicates:** Writes finished video IDs to `archive.txt` in the destination folder and skips them on repeat runs.
+- **Single video only:** Ig
